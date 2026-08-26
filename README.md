@@ -1,6 +1,6 @@
 # GroundedRAG — Aquaculture Advisory Assistant
 
-[GitHub](https://github.com/leesnar/GroundedRAG) · Live demo: not yet deployed (see [Roadmap](#roadmap))
+[GitHub](https://github.com/leesnar/GroundedRAG) · [Live demo](https://huggingface.co/spaces/snarrr/groundedRAG) (Hugging Face Spaces)
 
 Smallholder fish and shrimp farmers need reliable, citation-grounded answers to
 husbandry, water-quality, disease, and feed questions — a wrong or hallucinated
@@ -14,37 +14,27 @@ Indonesia is the world's second-largest aquaculture producer (FAO, *State of
 World Fisheries and Aquaculture 2026*), so this targets a real, large domain —
 not a toy dataset.
 
-> **Status: Week 3 of 4.** Ingestion, retrieval, generation, an evaluation
-> harness with real before/after tuning numbers, a FastAPI service with a
-> claim-level explainability endpoint, a Streamlit demo UI, Docker packaging,
-> and a CI eval gate are all working. Public deployment (Hugging Face Spaces)
-> and the polish pass are next — see [Roadmap](#roadmap).
+> **Status: complete (Weeks 1–4).** Ingestion, retrieval, generation, an
+> evaluation harness with real before/after tuning numbers, a FastAPI service
+> with a claim-level explainability endpoint, a Streamlit demo UI, Docker
+> packaging, a CI eval gate, and a live public demo are all working — see
+> [Roadmap](#roadmap), [Portfolio materials](#portfolio-materials), and
+> [Known limitations](#known-limitations) for what's deliberately out of scope.
 
 ## Architecture
 
-```
-data/raw/*.pdf
-      │  PyPDFLoader
-      ▼
-  page-level docs
-      │  RecursiveCharacterTextSplitter (700 chars / 100 overlap)
-      ▼
-     chunks
-      │  OpenAIEmbeddings (text-embedding-3-small)
-      ▼
-  Chroma vector index (local, persisted to vectorstore/)
-      │  similarity_search(question, k=5)
-      ▼
-  retrieved chunks + metadata (source file, page)
-      │  ChatOpenAI (gpt-4o-mini), citation + abstention system prompt
-      ▼
-   cited answer  ──────────────►  FastAPI /query (api/main.py)
-      │                                 │  optional ?explain=true
-      │                                 ▼
-      │                     LLM-as-judge claim-by-claim grounding (src/grounding.py)
-      ▼
-  Streamlit UI (ui/app.py) ── calls the pipeline in-process, shown side-by-side
-                               with sources + the explainability view
+```mermaid
+flowchart TD
+    A["data/raw/*.pdf\n7 FAO/CGIAR documents"] -->|PyPDFLoader| B["page-level docs"]
+    B -->|"RecursiveCharacterTextSplitter\n700 chars / 100 overlap"| C["chunks"]
+    C -->|"OpenAIEmbeddings\ntext-embedding-3-small"| D[("Chroma vector index\nvectorstore/")]
+    D -->|"similarity_search(question, k=5)"| E["retrieved chunks\n+ source/page metadata"]
+    E -->|"ChatOpenAI gpt-4o-mini\ncitation + abstention prompt"| F["cited answer"]
+    F --> G["FastAPI /query\napi/main.py"]
+    F --> H["Streamlit UI\nui/app.py"]
+    G -->|"optional ?explain=true"| I["LLM-as-judge\nclaim-by-claim grounding\nsrc/grounding.py"]
+    H --> I
+    I --> J["faithfulness score +\nsupported/unsupported verdicts"]
 ```
 
 Both `api/` and `ui/` run from one Docker image (`docker/Dockerfile` +
@@ -182,7 +172,13 @@ HF_TOKEN=hf_... HF_SPACE_ID=yourusername/groundedrag python docker/deploy_to_hf.
 - [x] **Week 1** — real corpus, ingestion pipeline, baseline retrieve→generate with citations
 - [x] **Week 2** — hand-built gold Q&A set; retrieval metrics (recall@k, MRR); custom LLM-as-judge faithfulness verifier; before/after metrics table
 - [x] **Week 3** — FastAPI service with claim-level explainability endpoint, Streamlit demo UI, Docker packaging, GitHub Actions CI eval gate, Hugging Face Spaces deploy script
-- [ ] **Week 4** — polish, optional agentic grader step, architecture diagram, demo video, blog post
+- [x] **Week 4** — architecture diagram, blog post, CV/LinkedIn copy, demo video script, deployed live demo (agentic grader step deliberately skipped as an optional stretch — see [Known limitations](#known-limitations))
+
+## Portfolio materials
+
+- [docs/blog_post.md](docs/blog_post.md) — "how I built this" writeup, including company-specific framing variants (fintech/e-commerce/healthtech)
+- [docs/cv_linkedin.md](docs/cv_linkedin.md) — CV bullets, LinkedIn headline/About/Featured copy, quantified from the actual eval numbers
+- [docs/demo_script.md](docs/demo_script.md) — beat-by-beat script for a 2-minute Loom walkthrough (record it yourself — a real voice + live link beats a silent GIF)
 
 ## Known limitations
 
@@ -193,10 +189,12 @@ HF_TOKEN=hf_... HF_SPACE_ID=yourusername/groundedrag python docker/deploy_to_hf.
   deduplication are the flagged next experiments, not yet built.
 - Judge model is gpt-4o-mini, the same model family as generation — a stronger
   or different-provider judge would reduce self-consistency bias risk.
-- Docker image build itself hasn't been tested locally (no Docker installed in
-  the dev environment) — the FastAPI and Streamlit code paths it runs were
-  verified directly with `uvicorn`/`streamlit run` against the same source
-  files, but the actual `docker build` should be smoke-tested before relying
-  on it for the live demo.
-- Not yet deployed publicly — `docker/deploy_to_hf.py` is written and ready,
-  pending a Hugging Face account/token.
+- `docker build` itself was never run locally (no Docker installed in the dev
+  environment) — but Hugging Face Spaces builds this exact `docker/Dockerfile`
+  to serve the live demo, which is a real build/run validation even though it
+  didn't happen on the dev machine.
+- The optional agentic grader step (a secondary-search fallback when local
+  retrieval is insufficient) from the original plan was deliberately not
+  built — it was flagged as an optional stretch goal, and adding an
+  under-tested agentic branch didn't seem worth the added surface area for a
+  4-week solo project. Noted here so it reads as a decision, not an oversight.

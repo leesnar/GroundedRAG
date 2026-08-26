@@ -17,9 +17,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+from dotenv import load_dotenv
 from huggingface_hub import HfApi
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
 
 
 def main():
